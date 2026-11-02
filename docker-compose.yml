@@ -1,0 +1,56 @@
+name: docker-practice-lesson
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: docker-practice-lesson-app:1.0.0
+    ports:
+      # Учебное приложение доступно только на локальном компьютере.
+      - "127.0.0.1:8080:8080"
+    environment:
+      HTTP_PORT: "8080"
+      STATIC_DIR: /app/static
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_SSLMODE: disable
+    depends_on:
+      db:
+        # Порядка запуска недостаточно: ждём готовности PostgreSQL.
+        condition: service_healthy
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    restart: unless-stopped
+    networks:
+      - app_net
+  db:
+    image: postgres:16.6-alpine3.20
+    environment:
+      POSTGRES_USER: ${DB_USER:?Set DB_USER in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME in .env}
+    # У БД нет ports: приложение обращается к ней по имени db внутри сети.
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - app_net
+volumes:
+  # Именованный том переживает пересоздание контейнера БД.
+  db_data:
+networks:
+  app_net:
+    driver: bridge

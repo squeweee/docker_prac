@@ -1,0 +1,41 @@
+# Локальные настройки и секреты; шаблон остаётся в репозитории.
+.env
+.env.*
+!.env.example
+secrets/
+.aws/
+.docker/
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+service-account*.json
+
+# Протоколы, профили браузера и экспорт файловой системы контейнера.
+verification-artifacts/
+*.log
+
+# Архивы и исходный учебный PDF не входят в исходники проекта.
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+/dockerfile-lesson.pdf
+
+# Результаты локальной сборки Go и других инструментов.
+/bin/
+/build/
+/dist/
+backend/app
+backend/backend
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.o
+*.test
+*.out

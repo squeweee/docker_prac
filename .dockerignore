@@ -1,0 +1,11 @@
+# Разрешаем только файлы сборки: секреты и материалы практики не попадут в контекст.
+**
+!backend/
+!backend/go.mod
+!backend/go.sum
+!backend/main.go
+!frontend/
+!frontend/index.html
+!frontend/app.js
+!frontend/style.css
+!Dockerfile
