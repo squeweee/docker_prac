@@ -1,0 +1,53 @@
+name: Full Stack Deployment Test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-practice-self-hosted
+  cancel-in-progress: false
+
+jobs:
+  deploy-and-test:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Deploy and verify application and database
+        env:
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          APP_PORT: ${{ secrets.APP_PORT || '18080' }}
+        run: ./scripts/ci.ps1
+
+      - name: Upload report, masked environment and Docker logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployment-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ci-artifacts/.env
+            ci-artifacts/test-report.md
+            ci-artifacts/deployment-logs.txt
+            ci-artifacts/docker-images.txt
+            ci-artifacts/docker-ps.txt
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Remove temporary credentials
+        if: always()
+        run: Remove-Item -LiteralPath .env.ci -Force -ErrorAction SilentlyContinue

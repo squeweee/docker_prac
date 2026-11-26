@@ -7,7 +7,7 @@ services:
     image: docker-practice-lesson-app:1.0.0
     ports:
       # Учебное приложение доступно только на локальном компьютере.
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     environment:
       HTTP_PORT: "8080"
       STATIC_DIR: /app/static

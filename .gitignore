@@ -14,6 +14,8 @@ service-account*.json
 
 # Протоколы, профили браузера и экспорт файловой системы контейнера.
 verification-artifacts/
+ci-artifacts/
+.actions-runner/
 *.log
 
 # Архивы и исходный учебный PDF не входят в исходники проекта.
