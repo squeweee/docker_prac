@@ -39,6 +39,11 @@ BEGIN
         END IF;
     END LOOP;
 END $$;
+UPDATE public.fileinfo AS file
+   SET channelid = post.channelid
+  FROM public.posts AS post
+ WHERE file.postid = post.id
+   AND (file.channelid IS NULL OR file.channelid = '');
 SET session_replication_role = origin;
 DROP SCHEMA mattermost CASCADE;
 ALTER DATABASE mattermost SET search_path TO public;
