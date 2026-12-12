@@ -48,12 +48,14 @@ switch($Action){
   $mysql=[Environment]::GetEnvironmentVariable('DB_MYSQL_ROOT_PASSWORD')
   $postgres=[Environment]::GetEnvironmentVariable('DB_POSTGRES_PASSWORD')
   # A failed application upgrade may have created additional tables: reset only this migration's target.
-  Docker @('exec','mattermost-postgres','psql','-U','mmuser','-d','mattermost','-v','ON_ERROR_STOP=1','-c','DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION mmuser;')|Out-Null
+  Docker @('exec','mattermost-postgres','psql','-U','mmuser','-d','mattermost','-v','ON_ERROR_STOP=1','-c','DROP SCHEMA IF EXISTS mattermost CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION mmuser;')|Out-Null
   $result=Docker @('run','--rm','--name','mattermost-prz4-pgloader','--network','mattermost_network','mattermost/mattermost-pgloader:latest','pgloader','--with','include drop',('mysql://root:'+ $mysql +'@mattermost-mysql/mattermost'),('postgresql://mmuser:'+ $postgres +'@mattermost-postgres/mattermost'))
   [IO.File]::WriteAllText((Join-Path $artifacts 'pgloader.log'),$result,$utf8)
+  # pgloader names the schema after the source database; Mattermost uses public.
+  Docker @('exec','mattermost-postgres','psql','-U','mmuser','-d','mattermost','-v','ON_ERROR_STOP=1','-c','DROP SCHEMA public CASCADE; ALTER SCHEMA mattermost RENAME TO public; ALTER DATABASE mattermost SET search_path TO public;')|Out-Null
   $baseline=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $state 'baseline.json')|ConvertFrom-Json
   $ids=($baseline.messages|ForEach-Object{if($_.id -notmatch '^[a-z0-9]{26}$'){throw 'Invalid baseline ID'};"'"+$_.id+"'"}) -join ','
-  $count=Docker @('exec','mattermost-postgres','psql','-U','mmuser','-d','mattermost','-At','-c',('SELECT count(*) FROM posts WHERE id IN ('+$ids+');'))
+  $count=Docker @('exec','mattermost-postgres','psql','-U','mmuser','-d','mattermost','-At','-c',('SELECT count(*) FROM public.posts WHERE id IN ('+$ids+');'))
   if([int]$count -ne $baseline.messages.Count){throw 'pgloader did not copy every original message'}
   Write-Output 'MySQL data transferred to PostgreSQL using include drop'
  }
