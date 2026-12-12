@@ -1,0 +1,48 @@
+name: Build & Publish syspulse .deb to Nexus (APT)
+on:
+  push:
+    branches: [release]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: syspulse-release
+  cancel-in-progress: false
+env:
+  GO_VERSION: "1.21"
+  APT_DIST: stable
+  APT_COMPONENT: main
+jobs:
+  build-publish-verify:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}"
+    env:
+      NEXUS_HOST: ${{ secrets.NEXUS_HOST }}
+      NEXUS_USER: ${{ secrets.NEXUS_USER }}
+      NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build static Linux binary
+        run: ./scripts/publish-deb.ps1 -Action Build
+      - name: Package as .deb
+        run: ./scripts/publish-deb.ps1 -Action Package
+      - name: Upload .deb to Nexus APT hosted
+        run: ./scripts/publish-deb.ps1 -Action Publish
+      - name: Verify apt installation in clean Ubuntu
+        run: ./scripts/publish-deb.ps1 -Action Verify
+      - name: Save .deb and verification logs as artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: syspulse-deb-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            dist/*.deb
+            deb-artifacts/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,20 @@
+name: syspulse-packages
+services:
+  nexus:
+    image: sonatype/nexus3:3.99.2
+    container_name: nexus
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      INSTALL4J_ADD_VM_PARAMS: "-Xms512m -Xmx1536m -XX:MaxDirectMemorySize=1536m -Djava.util.prefs.userRoot=/nexus-data/javaprefs"
+    volumes:
+      - nexus_data:/nexus-data
+    networks: [syspulse_network]
+    restart: unless-stopped
+networks:
+  syspulse_network:
+    name: syspulse_network
+    driver: bridge
+volumes:
+  nexus_data:
+    name: syspulse_nexus_data

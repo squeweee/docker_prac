@@ -41,3 +41,5 @@ backend/backend
 *.o
 *.test
 *.out
+
+deb-artifacts/
