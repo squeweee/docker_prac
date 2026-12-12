@@ -15,7 +15,7 @@ $envLines=foreach($name in @('DB_MYSQL_ROOT_PASSWORD','DB_MYSQL_PASSWORD','DB_PO
 function Protect([string]$text){foreach($key in @('DB_MYSQL_ROOT_PASSWORD','DB_MYSQL_PASSWORD','DB_POSTGRES_PASSWORD','MM_ADMIN_PASSWORD')){$value=[Environment]::GetEnvironmentVariable($key);if($value){$text=$text.Replace($value,'***')}};return $text}
 function Docker([string[]]$Arguments){
  $previous=$ErrorActionPreference
- try{$ErrorActionPreference='Continue';$output=& docker @Arguments 2>&1;$code=$LASTEXITCODE}finally{$ErrorActionPreference=$previous}
+ try{$ErrorActionPreference='Continue';$output=& docker.exe @Arguments 2>&1;$code=$LASTEXITCODE}finally{$ErrorActionPreference=$previous}
  $text=Protect (($output|ForEach-Object{$_.ToString()}) -join "`n")
  if($code -ne 0){[IO.File]::WriteAllText((Join-Path $artifacts ('failure-'+$Action+'.log')),$text,$utf8);throw ('Docker failed in '+$Action+'; sanitized details saved to artifact')}
  return $text
