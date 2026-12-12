@@ -41,3 +41,8 @@ backend/backend
 *.o
 *.test
 *.out
+
+# Persistent migration state and database backups stay on the runner.
+.migration_completed
+backups/
+migration-artifacts/

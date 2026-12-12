@@ -1,0 +1,57 @@
+name: Idempotent Mattermost Migration & Upgrade
+on:
+  push:
+    branches: [migration]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mattermost-migration
+  cancel-in-progress: false
+env:
+  COMPOSE_FILE: docker-compose.prod.yml
+  MIGRATION_STATE_DIR: C:\Projects\docker-practice\verification-artifacts\mattermost-state
+jobs:
+  migrate-and-deploy:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}"
+    env:
+      DB_MYSQL_ROOT_PASSWORD: ${{ secrets.DB_MYSQL_ROOT_PASSWORD }}
+      DB_MYSQL_PASSWORD: ${{ secrets.DB_MYSQL_PASSWORD }}
+      DB_POSTGRES_PASSWORD: ${{ secrets.DB_POSTGRES_PASSWORD }}
+      MM_ADMIN_PASSWORD: ${{ secrets.MM_ADMIN_PASSWORD }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Migration Status
+        id: check_status
+        run: ./scripts/migration.ps1 -Action Check
+      - name: Backup Legacy MySQL
+        if: steps.check_status.outputs.already_migrated == 'false'
+        run: ./scripts/migration.ps1 -Action Backup
+      - name: Start Target PostgreSQL
+        if: steps.check_status.outputs.already_migrated == 'false'
+        run: ./scripts/migration.ps1 -Action StartPostgres
+      - name: Run pgloader with include drop
+        if: steps.check_status.outputs.already_migrated == 'false'
+        run: ./scripts/migration.ps1 -Action Transfer
+      - name: Deploy Upgraded Stack
+        run: ./scripts/migration.ps1 -Action Deploy
+      - name: Run Health Checks and Verify Data
+        run: ./scripts/migration.ps1 -Action Verify
+      - name: Mark Migration as Completed
+        if: steps.check_status.outputs.already_migrated == 'false'
+        run: ./scripts/migration.ps1 -Action Mark
+      - name: Upload verification results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mattermost-migration-${{ github.run_id }}-${{ github.run_attempt }}
+          path: migration-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
