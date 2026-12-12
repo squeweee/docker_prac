@@ -2,7 +2,9 @@
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 test ! -x /usr/bin/syspulse
-install -m 644 /workspace/packaging/syspulse.asc /usr/share/keyrings/syspulse.asc
+# Existing Windows worktrees may retain CRLF despite updated Git attributes.
+tr -d '\r' < /workspace/packaging/syspulse.asc > /usr/share/keyrings/syspulse.asc
+chmod 644 /usr/share/keyrings/syspulse.asc
 printf 'deb [signed-by=/usr/share/keyrings/syspulse.asc] http://%s:8081/repository/syspulse/ %s %s\n' \
   "$NEXUS_HOST" "$APT_DIST" "$APT_COMPONENT" > /etc/apt/sources.list.d/syspulse.list
 # Only the repository under test is needed; libc6 is already in the clean Ubuntu image.
