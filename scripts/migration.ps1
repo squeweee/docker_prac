@@ -45,13 +45,16 @@ switch($Action){
  }
  'StartPostgres'{Compose @('up','-d','--wait','--wait-timeout','180','db-postgres')|Out-Null;Write-Output 'PostgreSQL 15 is healthy'}
  'Transfer'{
-  $loadPath=Join-Path $state 'migration.load'
   $mysql=[Environment]::GetEnvironmentVariable('DB_MYSQL_ROOT_PASSWORD')
   $postgres=[Environment]::GetEnvironmentVariable('DB_POSTGRES_PASSWORD')
-  $load="LOAD DATABASE FROM mysql://root:${mysql}@mattermost-mysql/mattermost INTO postgresql://mmuser:${postgres}@mattermost-postgres/mattermost WITH include drop, create tables, create indexes, reset sequences, foreign keys, downcase identifiers;"
-  [IO.File]::WriteAllText($loadPath,$load,$utf8)
-  $result=Docker @('run','--rm','--name','mattermost-prz4-pgloader','--network','mattermost_network','--mount',('type=bind,source='+$state+',target=/migration,readonly'),'mattermost/mattermost-pgloader:latest','pgloader','--with','include drop','/migration/migration.load')
+  # A failed application upgrade may have created additional tables: reset only this migration's target.
+  Docker @('exec','mattermost-postgres','psql','-U','mmuser','-d','mattermost','-v','ON_ERROR_STOP=1','-c','DROP SCHEMA public CASCADE; CREATE SCHEMA public AUTHORIZATION mmuser;')|Out-Null
+  $result=Docker @('run','--rm','--name','mattermost-prz4-pgloader','--network','mattermost_network','mattermost/mattermost-pgloader:latest','pgloader','--with','include drop',('mysql://root:'+ $mysql +'@mattermost-mysql/mattermost'),('postgresql://mmuser:'+ $postgres +'@mattermost-postgres/mattermost'))
   [IO.File]::WriteAllText((Join-Path $artifacts 'pgloader.log'),$result,$utf8)
+  $baseline=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $state 'baseline.json')|ConvertFrom-Json
+  $ids=($baseline.messages|ForEach-Object{if($_.id -notmatch '^[a-z0-9]{26}$'){throw 'Invalid baseline ID'};"'"+$_.id+"'"}) -join ','
+  $count=Docker @('exec','mattermost-postgres','psql','-U','mmuser','-d','mattermost','-At','-c',('SELECT count(*) FROM posts WHERE id IN ('+$ids+');'))
+  if([int]$count -ne $baseline.messages.Count){throw 'pgloader did not copy every original message'}
   Write-Output 'MySQL data transferred to PostgreSQL using include drop'
  }
  'Deploy'{Compose @('up','-d','--build','--remove-orphans')|Out-Null;Write-Output 'Mattermost 12.0.1 deployed; orphan legacy containers removed'}
